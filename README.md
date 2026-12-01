@@ -6,7 +6,7 @@ level generator, `levelGenerators.project4`, and the tooling used to evaluate it
 * **Generated levels:** `levels/MNA/lvl-1.txt … lvl-24.txt`
 * **Write-up:** [`DESCRIPTION.pdf`](DESCRIPTION.pdf)
 
-## Results at a glance (details: `results/summary.md`)
+## Results at a glance
 
 | | |
 |---|---|
