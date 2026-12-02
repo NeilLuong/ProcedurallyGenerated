@@ -14,7 +14,7 @@ public class GenerateProjectLevel {
         long seed = System.nanoTime();
         double tau = -1;
         LevelEvaluator.Shape shape = null;
-        boolean agent = true, play = false;
+        boolean agent = true, play = false, trace = false;
         String out = null, verifier = null;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -23,6 +23,7 @@ public class GenerateProjectLevel {
                 case "--shape": shape = LevelEvaluator.Shape.valueOf(args[++i].toUpperCase()); break;
                 case "--no-agent": agent = false; break;
                 case "--out": out = args[++i]; break;
+                case "--trace": trace = true; break;
                 case "--play": play = true; break;
                 case "--verifier": verifier = args[++i]; break;
                 default: System.err.println("unknown option " + args[i]);
@@ -30,6 +31,7 @@ public class GenerateProjectLevel {
         }
         LevelGenerator gen = new LevelGenerator(seed, tau, shape);
         gen.useAgent = agent;
+        if (trace) gen.trace = System.err;
         if (verifier != null) gen.verifier = verifier;
         String level = gen.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(5 * 60 * 1000));
         LevelGenerator.Report r = gen.lastReport;

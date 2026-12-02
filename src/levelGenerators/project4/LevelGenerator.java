@@ -4,6 +4,7 @@ import engine.core.MarioLevelGenerator;
 import engine.core.MarioLevelModel;
 import engine.core.MarioTimer;
 
+import java.io.PrintStream;
 import java.util.List;
 import java.util.Random;
 
@@ -24,13 +25,14 @@ public class LevelGenerator implements MarioLevelGenerator {
     }
 
     private long seed;
-    private double tau;
+    private double tau = -1;
     private LevelEvaluator.Shape shape = null;     // null => derived from the seed
     public boolean useAgent = true;
     public String verifier = AgentRepair.DEFAULT_AGENT;
     public int maxRepairs = 8;
     public int populationSize = 48, generations = 60;
     public Report lastReport;
+    public PrintStream trace;
 
     public LevelGenerator() {
         this(System.nanoTime());
@@ -56,7 +58,14 @@ public class LevelGenerator implements MarioLevelGenerator {
     @Override
     public String getGeneratedLevel(MarioLevelModel model, MarioTimer timer) {
         Random master = new Random(mix(seed));
-        double t = tau >= 0 ? tau : 0.3 + 0.55 * master.nextDouble();
+        double t = tau;
+        if (!(tau >= 0)) {
+            double draw = master.nextDouble();
+            t = 0.3 + 0.55 * draw;
+            if (trace != null) trace.printf("Seed %d: tau = 0.3 + 0.55 * %.6f = %.6f%n", seed, draw, t);
+        } else if (trace != null) {
+            trace.printf("Seed %d: explicit tau = %.6f%n", seed, t);
+        }
         LevelEvaluator.Shape sh = shape != null ? shape : LevelEvaluator.Shape.values()[master.nextInt(3)];
         int W = model.getWidth(), H = model.getHeight();
 
@@ -67,6 +76,12 @@ public class LevelGenerator implements MarioLevelGenerator {
         List<Evolver.Individual> pop = ev.run(timer);
         Evolver.Individual best = pop.get(0);
 
+        if (trace != null) {
+            trace.printf("Curve %s, population %d%n", sh, populationSize);
+            for (int i = 0; i < ev.bestHistory.size(); i++) {
+                trace.printf("Generation %2d: best %.5f, mean %.5f%n", i, ev.bestHistory.get(i), ev.meanHistory.get(i));
+            }
+        }
         Report rep = new Report();
         rep.seed = seed;
         rep.tau = t;
@@ -84,6 +99,8 @@ public class LevelGenerator implements MarioLevelGenerator {
                 String level = br.model.getMap();
                 AgentRepair.Playthrough p = AgentRepair.playConfirmed(level, verifier);
                 rep.playthrough = p;
+                if (trace != null) trace.printf("Verification %d: %s, completion %.3f%n",
+                        attempt + 1, p.won ? "won" : "failed", p.completion);
                 best = ev.reevaluate(g.copy());
                 if (p.won) {
                     rep.agentVerified = true;
@@ -93,12 +110,18 @@ public class LevelGenerator implements MarioLevelGenerator {
                 int xFail = (int) (p.completion * (W - 3));
                 if (!AgentRepair.repair(g, br, xFail)) break;
                 rep.repairs++;
+                if (trace != null) trace.printf("Repair %d near column %d%n", rep.repairs, xFail);
             }
         }
         rep.finalBestFitness = best.metrics.fitness;
         rep.metrics = best.metrics;
         rep.genome = best.genome;
         rep.build = best.build;
+        if (trace != null) {
+            if (rep.playthrough == null) trace.println("Verification skipped");
+            trace.println("Returned level: scoring calculations");
+            LevelEvaluator.evaluate(best.build, sh, t, trace);
+        }
         lastReport = rep;
         return best.build.model.getMap();
     }

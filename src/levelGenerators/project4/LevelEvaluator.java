@@ -2,6 +2,7 @@ package levelGenerators.project4;
 
 import engine.core.MarioLevelModel;
 
+import java.io.PrintStream;
 import java.util.List;
 
 public class LevelEvaluator {
@@ -42,6 +43,10 @@ public class LevelEvaluator {
     }
 
     public static Metrics evaluate(LevelBuilder.Result r, Shape shape, double tau) {
+        return evaluate(r, shape, tau, null);
+    }
+
+    static Metrics evaluate(LevelBuilder.Result r, Shape shape, double tau, PrintStream trace) {
         Metrics mt = new Metrics();
         MarioLevelModel m = r.model;
         int W = m.getWidth();
@@ -52,6 +57,8 @@ public class LevelEvaluator {
         int covered = 0;
         for (int i = 0; i < r.placed; i++) {
             for (int x = r.segStart[i]; x < r.segStart[i] + r.segLen[i]; x++) prof[x] = r.segDiff[i];
+            if (trace != null) trace.printf("Segment %d: %s, start %d, length %d, difficulty %.4f%n",
+                    i + 1, SegmentType.values()[r.segType[i]], r.segStart[i], r.segLen[i], r.segDiff[i]);
             covered += r.segLen[i];
             mt.typeCount[r.segType[i]]++;
             mt.meanDifficulty += r.segDiff[i];
@@ -76,7 +83,11 @@ public class LevelEvaluator {
                 }
             }
             double t = (x - r.bodyStart) / (double) body;
-            err += Math.abs(sum / n - target(shape, tau, t));
+            double desired = target(shape, tau, t);
+            double deviation = Math.abs(sum / n - desired);
+            err += deviation;
+            if (trace != null) trace.printf("Column %d: target 0.12 + 0.75 * %.4f * %.4f = %.4f, mean %.4f / %d = %.4f, absolute error %.4f%n",
+                    x, tau, shape(shape, t), desired, sum, n, sum / n, deviation);
         }
         mt.pacingMAE = err / body;
 
@@ -132,16 +143,31 @@ public class LevelEvaluator {
         List<String> viol = LevelValidator.check(m);
         mt.violations = viol.size();
 
+        if (trace != null) {
+            trace.printf("Pacing MAE = %.5f / %d = %.5f%n", err, body, mt.pacingMAE);
+            trace.printf("Hazards = %d pits + %d enemies + %d pipes + %d launchers = %.0f; target = 6 + 20 * %.4f = %.4f%n",
+                    mt.pits, mt.enemies, mt.pipes, mt.launchers, hazards, tau, wanted);
+            for (String violation : viol) trace.println("Violation: " + violation);
+        }
         double f = 0;
         f += 4.0 * (1.0 - Math.min(1.0, mt.pacingMAE / 0.25));
+        if (trace != null) trace.printf("Fitness after pacing: %.5f%n", f);
         f += 1.5 * mt.variety;
+        if (trace != null) trace.printf("Fitness after variety: %.5f%n", f);
         f += 0.8 * Math.min(1.0, mt.distinctTypes / 7.0);
+        if (trace != null) trace.printf("Fitness after distinct types: %.5f%n", f);
         f -= 0.25 * mt.repetitions;
+        if (trace != null) trace.printf("Fitness after adjacent repeats: %.5f%n", f);
         f += 1.0 * mt.reward;
+        if (trace != null) trace.printf("Fitness after rewards: %.5f%n", f);
         f -= 3.0 * (1.0 - mt.fillFraction);
+        if (trace != null) trace.printf("Fitness after uncovered terrain: %.5f%n", f);
         f -= 5.0 * Math.max(0, mt.flatFraction - 0.2);
+        if (trace != null) trace.printf("Fitness after flat terrain: %.5f%n", f);
         f -= 3.0 * Math.min(1.0, Math.abs(1.0 - mt.hazardDensity));
+        if (trace != null) trace.printf("Fitness after hazard density: %.5f%n", f);
         f -= 10.0 * mt.violations;
+        if (trace != null) trace.printf("Fitness after violations: %.5f%n", f);
         mt.fitness = f;
         return mt;
     }
