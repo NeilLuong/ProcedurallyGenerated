@@ -54,19 +54,19 @@ Run everything **from the repository root** (the game loads sprites from `./img`
 
 ```bash
 # one level, verified by A*, printed to the console and saved
-java -cp out GenerateHybridLevel --seed 42 --out my-level.txt
+java -cp out GenerateProjectLevel --seed 42 --out my-level.txt
 
 # choose the difficulty (0.3 easy … 0.85 hard) and the tension curve (RAMP | WAVE | ARC)
-java -cp out GenerateHybridLevel --seed 42 --tau 0.8 --shape ARC --out hard.txt
+java -cp out GenerateProjectLevel --seed 42 --tau 0.8 --shape ARC --out hard.txt
 
 # watch the A* agent play it (opens a window)
-java -cp out GenerateHybridLevel --seed 42 --play
+java -cp out GenerateProjectLevel --seed 42 --play
 
 # structural stages only (no agent), instant
-java -cp out GenerateHybridLevel --seed 42 --no-agent
+java -cp out GenerateProjectLevel --seed 42 --no-agent
 
 # use a different (weaker) agent as the verifier: forces repairs on hard levels
-java -cp out GenerateHybridLevel --seed 7001 --tau 0.8 --verifier sergeyKarakovskiy
+java -cp out GenerateProjectLevel --seed 7001 --tau 0.8 --verifier sergeyKarakovskiy
 ```
 
 Play a generated level yourself: in `src/PlayLevel.java` use `game.playGame(getLevel("./levels/MNA/lvl-1.txt"), 200, 0)`.
@@ -74,7 +74,7 @@ Play a generated level yourself: in `src/PlayLevel.java` use `game.playGame(getL
 From code (same interface as every framework generator):
 
 ```java
-MarioLevelGenerator g = new levelGenerators.hybrid.LevelGenerator(42 /*seed*/, 0.7 /*tau*/, LevelEvaluator.Shape.WAVE);
+MarioLevelGenerator g = new levelGenerators.project4.LevelGenerator(42 /*seed*/, 0.7 /*tau*/, LevelEvaluator.Shape.WAVE);
 String level = g.getGeneratedLevel(new MarioLevelModel(150, 16), new MarioTimer(5 * 60 * 1000));
 ```
 
@@ -132,4 +132,4 @@ The grammar's design (segment types, pacing curves, hybrid constructive + search
 
 * "Playable" is established with A\* agents, which are better than most human players; fairness for people is addressed by construction (run-ups, jumpable pits, rest areas), not measured with human playtests.
 * Only one level height (16) is exercised; widths other than 150 work but were not tuned.
-* Repairing a level with a weak verifier flattens its tension curve (see `results/summary.md`, section 6; `DESCRIPTION.md` §3–4).
+* Repairing a level with a weak verifier flattens its tension curve (see `results/summary.md`, section 6; `DESCRIPTION.pdf` §3–4).
